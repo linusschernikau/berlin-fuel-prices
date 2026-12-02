@@ -1,0 +1,26 @@
+# Daten
+data/
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.csv
+
+# Zugangsdaten
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# dbt
+transform/target/
+transform/dbt_packages/
+transform/logs/
+
+# System
+.DS_Store
+Thumbs.db
