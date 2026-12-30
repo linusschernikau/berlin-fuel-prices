@@ -19,10 +19,13 @@ spätere Live-Funktionen mit wenigen Tankstellen in Frage.
 ## 2. Nur benötigte Tage laden (Sparse Checkout)
 
 **Entscheidung:** Das Daten-Repository wird nicht komplett geklont, sondern nur
-die benötigten Tage (z. B. per `git sparse-checkout`).
+die benötigten Tage: Fetch ohne Historie (`--depth=1`) und ohne Dateiinhalte
+(`--filter=blob:none`), danach `git sparse-checkout` für die gewünschten Tage.
 
 **Begründung:** Das Repository ist sehr groß und enthält Daten aus vielen Jahren.
-Gebraucht werden nur Tage ab dem 1. April 2026.
+Gebraucht werden nur die Tage vom 1. April bis 31. Dezember 2026 (plus Vorlauf,
+siehe Entscheidung 4). `sparse-checkout` allein reicht nicht: Es begrenzt nur die
+ausgecheckten Dateien, nicht den Download.
 
 ## 3. Keine Daten und Zugangsdaten im Repository
 
@@ -34,12 +37,20 @@ Variablen.
 CC BY-NC-SA 4.0 und sollen nicht weiterverbreitet werden; Zugangsdaten gehören
 grundsätzlich nicht in Versionskontrolle. Außerdem bleibt das Repository klein.
 
-## 4. Zeitraum ab 1. April 2026, kein Vorher/Nachher-Vergleich
+## 4. Fester Zeitraum 1. April bis 31. Dezember 2026
 
-**Entscheidung:** Ausgewertet werden nur Daten ab dem Inkrafttreten des
-Kraftstoffpreisanpassungsgesetzes (KPAnG) am 1. April 2026.
+**Entscheidung:** Ausgewertet wird genau die Geltungsdauer des
+Kraftstoffpreisanpassungsgesetzes (KPAnG): 1. April bis 31. Dezember 2026
+(275 Tage). Einen täglichen Betrieb ab 2027 und einen Vorher/Nachher-Vergleich
+gibt es nicht. Tage vor dem 1. April werden nur als Vorlauf geladen, um den am
+1. April um 00:00 Uhr geltenden Preis zu kennen.
 
-**Begründung:** Das Projekt beschreibt das Preisverhalten unter der 12-Uhr-Regel
+**Begründung:** Das KPAnG ist zum 1. Januar 2027 aufgehoben. Danach sind
+Erhöhungen jederzeit erlaubt und dürfen nicht als Verstöße zählen. Ein
+abgeschlossener Zeitraum macht die Ergebnisse außerdem reproduzierbar.
+Verworfen wurde, die Pipeline täglich weiterlaufen zu lassen und nur die
+Regelprüfung zu begrenzen: mehr Betriebsaufwand, ohne dass die Kernfrage davon
+profitiert. Das Projekt beschreibt das Preisverhalten unter der 12-Uhr-Regel
 und prüft ihre Einhaltung. Ein Vorher/Nachher-Vergleich wäre eine eigene
 Fragestellung (Wirkung des Gesetzes) mit deutlich mehr Daten und Störfaktoren
 (z. B. allgemeine Ölpreisentwicklung) und ist bewusst nicht Teil des Scopes.
@@ -126,7 +137,7 @@ sich schnell für beliebige Zeiträume aggregieren lassen.
 
 ## 12. Architektur: Parquet-Raw-Layer, dbt und DuckDB
 
-**Entscheidung:** Python-Ingestion (täglich + Backfill, idempotent) schreibt
+**Entscheidung:** Python-Ingestion (Backfill pro Tag, idempotent) schreibt
 Rohdaten als nach Datum partitioniertes Parquet nach `data/raw/`. dbt
 transformiert sie in DuckDB in Staging → Intermediate → Marts.
 
@@ -155,3 +166,26 @@ reproduzierbar. ruff ersetzt mehrere Werkzeuge (flake8, isort, …) in einem.
 Das src-Layout verhindert, dass versehentlich der lokale Ordner statt des
 installierten Pakets importiert wird. LF-Zeilenenden vermeiden unnötige Diffs
 bei Entwicklung unter Windows.
+
+## 14. Raw Layer: Werte als Text, grober Regionsfilter
+
+**Entscheidung:** Die Ingestion übernimmt alle CSV-Spalten unverändert als Text.
+Sie filtert nur grob auf die PLZ-Bereiche 10 bis 14. Datentypen, Zeitzone und der
+exakte Berlin-Filter (Entscheidung 5) kommen erst in Staging.
+
+**Begründung:** Der Raw Layer soll die Quelle abbilden. Ein Fehler in Filter oder
+Zeitzonenlogik lässt sich dann in dbt korrigieren, ohne neu zu laden. Verworfen
+wurde, schon in der Ingestion exakt zu filtern und zu konvertieren. Ganz ohne
+Filter wäre der Raw Layer unnötig groß, weil die Quelle ganz Deutschland enthält.
+
+## 15. Eine Partition pro Tag, atomar ersetzt
+
+**Entscheidung:** Jeder Tag liegt unter `data/raw/<dataset>/day=YYYY-MM-DD/`. Ein
+neuer Lauf schreibt erst eine temporäre Datei und ersetzt damit die alte. Fehlt
+ein Tag oder ist er leer, läuft der Rest weiter und das Programm endet mit
+Exit-Code 1.
+
+**Begründung:** So ist die Ingestion idempotent, und ein abgebrochener Lauf
+hinterlässt keine halbe Datei. Verworfen wurde Anhängen an bestehende Dateien,
+weil Wiederholungen dann Duplikate erzeugen. Die Partition heißt `day`, weil die
+Preisdateien schon eine Spalte `date` haben.

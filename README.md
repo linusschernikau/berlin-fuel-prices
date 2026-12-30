@@ -1,7 +1,7 @@
 # Berlin Fuel Prices
 
-Datenpipeline zur Auswertung der Berliner Spritpreise seit Einführung der
-12-Uhr-Regel (Kraftstoffpreisanpassungsgesetz, seit 1. April 2026).
+Datenpipeline zur Auswertung der Berliner Spritpreise während der 12-Uhr-Regel
+(Kraftstoffpreisanpassungsgesetz, 1. April bis 31. Dezember 2026).
 
 ## Funktionen (V1)
 - Übersicht aller Berliner Tankstellen: zeitgewichteter Durchschnittspreis,
@@ -11,7 +11,20 @@ Datenpipeline zur Auswertung der Berliner Spritpreise seit Einführung der
 - Prüfung der 12-Uhr-Regel
 
 ## Status
-🚧 In Entwicklung
+In Entwicklung
+
+## Nutzung
+Voraussetzungen: [uv](https://docs.astral.sh/uv/), Git und ein freigeschalteter
+Zugang zum Daten-Repository von Tankerkönig.
+
+```bash
+cp .env.example .env   # TANKERKOENIG_REPO_URL eintragen
+uv sync
+uv run --env-file .env berlin-fuel-prices ingest --start 2026-04-01 --end 2026-04-07
+```
+
+Mit `--source-dir` werden stattdessen lokale CSV-Dateien geladen.
+Tests: `uv run pytest`
 
 ## Datenquelle
 Daten von [Tankerkönig](https://creativecommons.tankerkoenig.de) –
